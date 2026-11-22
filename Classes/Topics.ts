@@ -76,6 +76,12 @@ const definitions: TopicDefinition[] = [
         data: t.Object({ userId: t.Optional(UserId), kind: Text(100), details: t.Optional(Text(2000)) }),
     },
     {
+        name: "game.malformed_remote", description: "a player kicked for a remote payload no unmodified client sends",
+        writers: ["game"], readers: ["bot"], fromServer: true,
+        // remote: its name; details: what the validator rejected, when it says
+        data: t.Object({ userId: UserId, remote: Text(100), details: t.Optional(Text(2000)) }),
+    },
+    {
         name: "game.server_lifecycle", description: "server start and shutdown",
         writers: ["game"], readers: ["bot"], fromServer: true,
         data: t.Object({ state: t.Union([t.Literal("start"), t.Literal("shutdown")]) }),

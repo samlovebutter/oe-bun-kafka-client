@@ -42,7 +42,7 @@ export namespace MessageCache
     {
         const result: Envelope[] = [];
         for (const e of byTopic.get(topic) ?? []) {
-            if (e.at < since) continue;
+            if (e.at <= since) continue;
             result.push(e);
             if (result.length >= limit) break;
         }

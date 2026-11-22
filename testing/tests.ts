@@ -61,6 +61,28 @@ test("messages are read back by time", async () =>
     expect(messages.map((m: { eventId: string }) => m.eventId)).toContain(message.eventId);
 });
 
+test("since is exclusive", async () =>
+{
+    const message = joinLeave(8);
+    await post(gameToken, [message]);
+    await Bun.sleep(1500);
+
+    const read = async (since: number) =>
+        ((await (await fetch(`${base}/messages/game.join_leave?since=${since}`, { headers: auth(botToken) })).json()).messages as { eventId: string }[]).map(m => m.eventId);
+    expect(await read(message.at)).not.toContain(message.eventId);
+    expect(await read(message.at - 1)).toContain(message.eventId);
+});
+
+test("a command acknowledgement carries the server kind and roster", async () =>
+{
+    const ack = { eventId: crypto.randomUUID(), topic: "game.command_execution", at: Date.now(), server, data: { commandId: crypto.randomUUID(), outcome: "Nothing", kind: "public", roster: ["test-job", "other-job"] } };
+    const noRoster = { ...ack, eventId: crypto.randomUUID(), data: { commandId: crypto.randomUUID(), outcome: "Success" } };
+
+    const result = await (await post(gameToken, [ack, noRoster])).json();
+    expect(result.accepted).toBe(1);
+    expect(result.rejected.map((r: { eventId: string }) => r.eventId)).toEqual([noRoster.eventId]);
+});
+
 test("reading is limited by role", async () =>
 {
     expect((await fetch(`${base}/messages/game.join_leave?since=0`, { headers: auth(gameToken) })).status).toBe(403);

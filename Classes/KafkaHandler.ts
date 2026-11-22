@@ -149,7 +149,7 @@ export namespace KafkaHandler
             try {
                 for await (const message of stream) {
                     const envelope = parse(message.value);
-                    if (envelope && envelope.at >= since) result.push(envelope);
+                    if (envelope && envelope.at > since) result.push(envelope);
                     if (result.length >= limit) break;
 
                     // the end is exclusive: the next offset to be written

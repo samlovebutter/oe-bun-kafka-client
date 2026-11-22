@@ -34,6 +34,9 @@ const definitions: TopicDefinition[] = [
             commandId: Text(64),
             outcome: t.Union([t.Literal("Success"), t.Literal("Refused"), t.Literal("Fail"), t.Literal("Nothing"), t.Literal("Unsupported")]),
             response: t.Optional(Text(2000)),
+            kind: t.Optional(t.Union([t.Literal("public"), t.Literal("private"), t.Literal("reserved")])),
+            // jobIds of the servers this one has heard announce themselves; uncapped, a cap would cap the server count
+            roster: t.Array(Text(64)),
         }),
     },
     {

@@ -71,7 +71,8 @@ export namespace HttpHandler
             })
         });
 
-        // messages of one topic whose `at` is at or after `since`, in the order Kafka received them
+        // messages of one topic whose `at` is after `since`, in the order Kafka received them. Exclusive, so a reader
+        // passing the newest `at` it holds does not get that message again
         app.get("/messages/:topic", async ({ headers, params: { topic }, query, set }): Promise<ErrorCode | { messages: Envelope[] }> =>
         {
             const role = roleOf(bearer(headers.authorization));

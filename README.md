@@ -64,7 +64,7 @@ Kafka topic names cannot contain `/`, so `game/donation` is `game.donation`.
 | GET | /health | Whether Kafka is connected | |
 | GET | /topics | Every topic, who writes and reads it | |
 | POST | /messages | Publish a batch | `{ messages: Envelope[] }`, at most 500 |
-| GET | /messages/:topic | Messages with `at` at or after `since` | `since` (unix ms), `limit` (at most 1000) |
+| GET | /messages/:topic | Messages with `at` after `since` (exclusive) | `since` (unix ms), `limit` (at most 1000) |
 | WS | /ws | Live feed | send `{ subscribe: string[] }`, then receive each new envelope |
 
 `POST /messages` checks each message on its own and answers

@@ -71,6 +71,12 @@ const definitions: TopicDefinition[] = [
         data: t.Object({ userId: UserId, joined: t.Boolean() }),
     },
     {
+        name: "game.chat", description: "every player chat message, in every channel",
+        writers: ["game"], readers: ["bot"], fromServer: true,
+        // channel: the TextChannel's name; text: as the server's delivery callback sees it
+        data: t.Object({ userId: UserId, channel: Text(100), text: Text(1000) }),
+    },
+    {
         name: "game.anticheat", description: "anti-cheat logs, anything abnormal",
         writers: ["game"], readers: ["bot"], fromServer: true,
         data: t.Object({ userId: t.Optional(UserId), kind: Text(100), details: t.Optional(Text(2000)) }),

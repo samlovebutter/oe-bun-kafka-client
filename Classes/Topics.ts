@@ -52,8 +52,8 @@ const definitions: TopicDefinition[] = [
     {
         name: "game.player_ban", description: "a ban, from any source",
         writers: ["game"], readers: ["bot"], fromServer: true,
-        // until: unix ms, absent for a permanent ban
-        data: t.Object({ userId: UserId, source: ActionSource, by: t.Optional(UserId), reason: t.Optional(Text(1000)), until: t.Optional(t.Number()) }),
+        // displayReason: what the player is shown; privateReason: staff only. until: unix ms, absent for a permanent ban
+        data: t.Object({ userId: UserId, source: ActionSource, by: t.Optional(UserId), displayReason: t.Optional(Text(1000)), privateReason: t.Optional(Text(1000)), until: t.Optional(t.Number()) }),
     },
     {
         name: "game.player_unban", description: "a ban lifted, from any source",
@@ -63,7 +63,7 @@ const definitions: TopicDefinition[] = [
     {
         name: "game.player_kick", description: "a kick, from any source",
         writers: ["game"], readers: ["bot"], fromServer: true,
-        data: t.Object({ userId: UserId, source: ActionSource, by: t.Optional(UserId), reason: t.Optional(Text(1000)) }),
+        data: t.Object({ userId: UserId, source: ActionSource, by: t.Optional(UserId), displayReason: t.Optional(Text(1000)), privateReason: t.Optional(Text(1000)) }),
     },
     {
         name: "game.join_leave", description: "a player joining or leaving a server",

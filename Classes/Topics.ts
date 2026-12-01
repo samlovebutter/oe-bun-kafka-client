@@ -71,6 +71,45 @@ const definitions: TopicDefinition[] = [
         data: t.Object({ userId: UserId, joined: t.Boolean() }),
     },
     {
+        name: "game.save_export", description: "a save exported as a share code; the code itself is never sent",
+        writers: ["game"], readers: ["bot"], fromServer: true,
+        // currentBuild: exported off the plot, where slot is the one it was loaded from, if any.
+        // whitelist/blacklist: who the code admits or refuses; listsChecked: the ids were confirmed to be accounts
+        data: t.Object({
+            userId: UserId,
+            mode: t.Union([t.Literal("reference"), t.Literal("static")]),
+            currentBuild: t.Boolean(),
+            slot: t.Optional(t.Integer()),
+            isPublic: t.Boolean(),
+            expiration: t.Union([t.Literal("5m"), t.Literal("1h"), t.Literal("1d"), t.Literal("7d"), t.Literal("30d"), t.Literal("forever")]),
+            whitelist: t.Array(UserId, { maxItems: 100 }),
+            blacklist: t.Array(UserId, { maxItems: 100 }),
+            listsChecked: t.Boolean(),
+            contentHash: Text(128),
+            blockCount: t.Integer({ minimum: 0 }),
+        }),
+    },
+    {
+        name: "game.save_import", description: "an attempt to import a share code, refused or carried out",
+        writers: ["game"], readers: ["bot"], fromServer: true,
+        // contentHash matches the export's, linking who loaded whose build. The code-derived fields are absent
+        // when the code could not be read
+        data: t.Object({
+            userId: UserId,
+            stage: t.Union([t.Literal("validate"), t.Literal("execute")]),
+            outcome: t.Union([t.Literal("refused"), t.Literal("imported"), t.Literal("failed")]),
+            reason: t.Optional(Text(1000)),
+            creatorId: t.Optional(UserId),
+            mode: t.Optional(t.Union([t.Literal("reference"), t.Literal("static")])),
+            contentHash: t.Optional(Text(128)),
+            blockCount: t.Optional(t.Integer({ minimum: 0 })),
+            invalidBlocks: t.Optional(t.Integer({ minimum: 0 })),
+            skippedInvalid: t.Optional(t.Boolean()),
+            overwrote: t.Optional(t.Boolean()),
+            shifted: t.Optional(t.Boolean()),
+        }),
+    },
+    {
         name: "game.chat", description: "every player chat message, in every channel",
         writers: ["game"], readers: ["bot"], fromServer: true,
         // channel: the TextChannel's name; text: as the server's delivery callback sees it

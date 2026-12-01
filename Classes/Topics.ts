@@ -71,6 +71,12 @@ const definitions: TopicDefinition[] = [
         data: t.Object({ userId: UserId, joined: t.Boolean() }),
     },
     {
+        name: "game.account_link", description: "a code shown to one player in game, to link their Discord account with /verify",
+        writers: ["game"], readers: ["bot"], fromServer: true,
+        // the code is a secret until used, which is why only the bot reads this. expiresAt: unix ms
+        data: t.Object({ userId: UserId, code: t.String({ pattern: "^[A-Z0-9]{4}-[A-Z0-9]{4}$" }), expiresAt: t.Number({ minimum: 0 }) }),
+    },
+    {
         name: "game.save_export", description: "a save exported as a share code; the code itself is never sent",
         writers: ["game"], readers: ["bot"], fromServer: true,
         // currentBuild: exported off the plot, where slot is the one it was loaded from, if any.

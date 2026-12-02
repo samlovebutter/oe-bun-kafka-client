@@ -17,8 +17,13 @@ type TopicDefinition = {
 };
 
 const UserId = t.Integer({ minimum: 1 });
-/** Where a moderation action came from: the in-game admin panel, the anticheat, or a Discord command. */
-const ActionSource = t.Union([t.Literal("admin"), t.Literal("anticheat"), t.Literal("bot")]);
+/**
+ * Where a moderation action came from: the in-game admin panel, the anticheat, a Discord command, or the game's own
+ * rules (a kick for a young account, a failed data load, a duplicate join).
+ */
+const ActionSource = t.Union([t.Literal("admin"), t.Literal("anticheat"), t.Literal("bot"), t.Literal("system")]);
+/** Counts by key, such as block ids */
+const Counts = t.Record(t.String({ maxLength: 64 }), t.Integer({ minimum: 0 }));
 const Text = (maxLength: number) => t.String({ maxLength });
 
 const definitions: TopicDefinition[] = [
@@ -26,6 +31,45 @@ const definitions: TopicDefinition[] = [
         name: "game.donation", description: "transactions that happened in the game",
         writers: ["game"], readers: ["bot"], fromServer: true,
         data: t.Object({ userId: UserId, productId: t.Integer(), robux: t.Integer({ minimum: 0 }), purchaseId: Text(64) }),
+    },
+    {
+        name: "game.survey", description: "an anonymous player survey answer: stars and an optional comment",
+        // no server, and the game rounds `at` to the hour: either would match the sender's join and leave events.
+        // text: filtered by Roblox for everyone to see, absent when empty or when the filter could not check it.
+        // A player answers once per game version
+        writers: ["game"], readers: ["bot"], fromServer: false,
+        data: t.Object({
+            rating: t.Integer({ minimum: 1, maximum: 5 }),
+            text: t.Optional(Text(1000)),
+            device: t.Union([t.Literal("Desktop"), t.Literal("Touch"), t.Literal("Gamepad")]),
+            placeVersion: t.Integer({ minimum: 0 }),
+        }),
+    },
+    {
+        name: "game.purchase_prompt", description: "a purchase prompt closing, bought or not",
+        writers: ["game"], readers: ["bot"], fromServer: true,
+        // closedPurchased: the prompt's own word; a purchase is only real with its receipt in game.donation
+        data: t.Object({
+            userId: UserId,
+            kind: t.Union([t.Literal("product"), t.Literal("pass")]),
+            id: t.Integer(),
+            closedPurchased: t.Boolean(),
+        }),
+    },
+    {
+        name: "game.slot_op", description: "a slot loaded or saved through the save database, or a save refused",
+        writers: ["game"], readers: ["bot"], fromServer: true,
+        // ms: how long the database took; bytes: the row as served (load) or the save as Zstd (save, refused);
+        // characters: the save's JSON length (refused); error: why it failed or was refused
+        data: t.Object({
+            userId: UserId,
+            slot: t.Integer(),
+            op: t.Union([t.Literal("load"), t.Literal("save"), t.Literal("refused")]),
+            ms: t.Optional(t.Integer({ minimum: 0 })),
+            bytes: t.Optional(t.Integer({ minimum: 0 })),
+            characters: t.Optional(t.Integer({ minimum: 0 })),
+            error: t.Optional(Text(500)),
+        }),
     },
     {
         name: "game.command_execution", description: "the outcome of a bot.command on one server",
@@ -40,14 +84,24 @@ const definitions: TopicDefinition[] = [
         }),
     },
     {
-        name: "game.bug_report", description: "a bug report",
+        name: "game.bug_report", description: "a bug report a player wrote",
+        // the envelope's server and `at` place it beside that server's game.error events. details: data the game
+        // attached, such as what a failed operation was given, cut to fit. Not filtered: no player sees it
         writers: ["game"], readers: ["bot"], fromServer: true,
-        data: t.Object({ userId: UserId, text: Text(4000) }),
+        data: t.Object({
+            userId: UserId,
+            topic: Text(200),
+            body: Text(4000),
+            details: t.Optional(Text(4000)),
+            device: t.Union([t.Literal("Desktop"), t.Literal("Touch"), t.Literal("Gamepad")]),
+        }),
     },
     {
-        name: "game.player_report", description: "one player reporting another",
+        name: "game.player_report", description: "one player reporting another on the same server",
+        // targetName: the reported player's name when reported, since names change. The envelope's server and `at`
+        // place it beside that server's chat and join/leave events. Not filtered: no player sees it
         writers: ["game"], readers: ["bot"], fromServer: true,
-        data: t.Object({ reporterId: UserId, targetId: UserId, reason: Text(1000) }),
+        data: t.Object({ reporterId: UserId, targetId: UserId, targetName: Text(50), reason: Text(200), body: Text(4000) }),
     },
     {
         name: "game.player_ban", description: "a ban, from any source",
@@ -66,9 +120,33 @@ const definitions: TopicDefinition[] = [
         data: t.Object({ userId: UserId, source: ActionSource, by: t.Optional(UserId), displayReason: t.Optional(Text(1000)), privateReason: t.Optional(Text(1000)) }),
     },
     {
+        name: "game.tutorial", description: "tutorial progress: each step reached and how it ended",
+        writers: ["game"], readers: ["bot"], fromServer: true,
+        // event: step (step 0 is the start) or the outcome; the outcome repeats the last step reached, which is
+        // where a stopped player left. tutorial is "unknown" for an outcome with no step before it
+        data: t.Object({
+            userId: UserId,
+            event: t.Union([t.Literal("step"), t.Literal("finished"), t.Literal("stopped"), t.Literal("skipped")]),
+            tutorial: Text(50),
+            step: t.Optional(t.Integer({ minimum: 0, maximum: 100 })),
+            total: t.Optional(t.Integer({ minimum: 0, maximum: 100 })),
+            firstTime: t.Optional(t.Boolean()),
+        }),
+    },
+    {
         name: "game.join_leave", description: "a player joining or leaving a server",
         writers: ["game"], readers: ["bot"], fromServer: true,
-        data: t.Object({ userId: UserId, joined: t.Boolean() }),
+        // session, on a leave: minutes on the server, minutes per play mode, and counts such as blocksPlaced and
+        // slotsLoaded
+        data: t.Object({
+            userId: UserId,
+            joined: t.Boolean(),
+            session: t.Optional(t.Object({
+                minutes: t.Number({ minimum: 0 }),
+                modeMinutes: t.Optional(t.Record(t.String({ maxLength: 16 }), t.Number({ minimum: 0 }))),
+                counts: t.Optional(Counts),
+            })),
+        }),
     },
     {
         name: "game.account_link", description: "a code shown to one player in game, to link their Discord account with /verify",
@@ -118,13 +196,29 @@ const definitions: TopicDefinition[] = [
     {
         name: "game.chat", description: "every player chat message, in every channel",
         writers: ["game"], readers: ["bot"], fromServer: true,
-        // channel: the TextChannel's name; text: as the server's delivery callback sees it
-        data: t.Object({ userId: UserId, channel: Text(100), text: Text(1000) }),
+        // channel: the TextChannel's name; text: as the server's delivery callback sees it, absent once Roblox's
+        // platform-integrated chat hides message text from game code (required from May 2027)
+        data: t.Object({ userId: UserId, channel: Text(100), text: t.Optional(Text(1000)) }),
+    },
+    {
+        name: "game.block_content", description: "player-typed content a block shows or plays to everyone: image and sound ids, text to speech",
+        writers: ["game"], readers: ["bot"], fromServer: true,
+        // block: the block id; value: the id or text as sent; volume: a speaker's, 0 to 10. Each player, block and
+        // value is sent once per server, up to 100 values of each kind per player
+        data: t.Object({
+            userId: UserId,
+            block: Text(50),
+            kind: t.Union([t.Literal("image"), t.Literal("sound"), t.Literal("speech")]),
+            value: Text(1000),
+            volume: t.Optional(t.Number({ minimum: 0, maximum: 10 })),
+        }),
     },
     {
         name: "game.anticheat", description: "anti-cheat logs, anything abnormal",
         writers: ["game"], readers: ["bot"], fromServer: true,
-        data: t.Object({ userId: t.Optional(UserId), kind: Text(100), details: t.Optional(Text(2000)) }),
+        // kind: the rule; details: what was measured against it; count: repeats of one player and rule merged game-side.
+        // Signals are recorded, not acted on: a ban is game.player_ban
+        data: t.Object({ userId: t.Optional(UserId), kind: Text(100), details: t.Optional(Text(2000)), count: t.Optional(t.Integer({ minimum: 1 })) }),
     },
     {
         name: "game.malformed_remote", description: "a player kicked for a remote payload no unmodified client sends",
@@ -138,16 +232,47 @@ const definitions: TopicDefinition[] = [
         data: t.Object({ state: t.Union([t.Literal("start"), t.Literal("shutdown")]) }),
     },
     {
-        name: "game.server_stats", description: "player count and memory, about once a minute",
+        name: "game.server_stats", description: "player count, memory and load, about once a minute",
         writers: ["game"], readers: ["bot"], fromServer: true,
-        data: t.Object({ players: t.Integer({ minimum: 0 }), maxPlayers: t.Integer({ minimum: 0 }), memoryMb: t.Number({ minimum: 0 }) }),
+        // the load fields cover the minute before, sampled once a second; ping is over the players on it now, absent
+        // with nobody on it; highLoad: the mean physics rate fell below 45. Optional, as older servers send none
+        data: t.Object({
+            players: t.Integer({ minimum: 0 }), maxPlayers: t.Integer({ minimum: 0 }), memoryMb: t.Number({ minimum: 0 }),
+            physicsFpsMean: t.Optional(t.Number({ minimum: 0 })), physicsFpsMin: t.Optional(t.Number({ minimum: 0 })),
+            heartbeatMsMax: t.Optional(t.Number({ minimum: 0 })), physicsStepMsMax: t.Optional(t.Number({ minimum: 0 })),
+            pingMsMedian: t.Optional(t.Number({ minimum: 0 })), pingMsMax: t.Optional(t.Number({ minimum: 0 })),
+            highLoad: t.Optional(t.Boolean()),
+            // game.ServerRegion: the IATA code of the airport nearest the datacenter; empty when Roblox gives none
+            region: t.Optional(t.String({ maxLength: 8 })),
+            // databaseUp: whether the external save database answered its last request
+            databaseUp: t.Optional(t.Boolean()),
+            // riding: the biggest builds in ride mode at the time, by block count, at most 5
+            riding: t.Optional(t.Array(t.Object({ userId: UserId, blocks: t.Integer({ minimum: 0 }) }), { maxItems: 5 })),
+            instances: t.Optional(t.Integer({ minimum: 0 })),
+            uptimeMinutes: t.Optional(t.Integer({ minimum: 0 })),
+            // kafka: messages waiting, and lost since the last stats (past the queue cap, or refused here)
+            kafka: t.Optional(t.Object({ queued: t.Integer({ minimum: 0 }), dropped: t.Integer({ minimum: 0 }) })),
+            // tallies since the last stats: features (opened by players), refusals (normal building refusals such as
+            // type limits), savedBuildsUsing (saves containing each block id)
+            tallies: t.Optional(t.Record(t.String({ maxLength: 32 }), Counts)),
+            // clients: per input device, the players' latest samples (frames per second over a few seconds,
+            // memory, graphics quality where 0 is automatic)
+            clients: t.Optional(t.Record(t.String({ maxLength: 16 }), t.Object({
+                players: t.Integer({ minimum: 0 }),
+                fpsMedian: t.Number({ minimum: 0 }),
+                fpsMin: t.Number({ minimum: 0 }),
+                memoryMbMedian: t.Number({ minimum: 0 }),
+                qualityMedian: t.Number({ minimum: 0 }),
+            }))),
+        }),
     },
     {
         name: "game.error", description: "script errors, datastore and save failures",
         writers: ["game"], readers: ["bot"], fromServer: true,
         // count: identical errors are merged game-side, so one event can stand for many
         data: t.Object({
-            source: t.Union([t.Literal("script"), t.Literal("datastore"), t.Literal("save")]),
+            // client: a player's client script errors, which the server takes only within a budget per player
+            source: t.Union([t.Literal("script"), t.Literal("datastore"), t.Literal("save"), t.Literal("client")]),
             message: Text(2000),
             stack: t.Optional(Text(4000)),
             count: t.Integer({ minimum: 1 }),
@@ -156,7 +281,8 @@ const definitions: TopicDefinition[] = [
     {
         name: "game.publish", description: "version number and place id on every deploy",
         writers: ["publish"], readers: ["bot"], fromServer: false,
-        data: t.Object({ version: t.Integer({ minimum: 0 }), placeId: t.Integer({ minimum: 1 }) }),
+        // announce: post the newest changelog entry; restart: warn and restart outdated servers. Absent means true
+        data: t.Object({ version: t.Integer({ minimum: 0 }), placeId: t.Integer({ minimum: 1 }), announce: t.Optional(t.Boolean()), restart: t.Optional(t.Boolean()) }),
     },
     {
         name: "bot.command", description: "commands from Discord to the game; the envelope's eventId is the command id",

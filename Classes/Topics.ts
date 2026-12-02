@@ -200,21 +200,36 @@ const definitions: TopicDefinition[] = [
         // platform-integrated chat hides message text from game code (required from May 2027)
         data: t.Object({ userId: UserId, channel: Text(100), text: t.Optional(Text(1000)) }),
     },
+    // game.block_content.*: player-typed content a block shows or plays to everyone. block: the block id. Each player,
+    // block and value is sent once per server, up to 100 of each topic per player; a block's own default is not sent
     {
-        name: "game.block_content", description: "player-typed content a block shows or plays to everyone: image and sound ids, text to speech, sounds measured loud",
+        name: "game.block_content.image", description: "an image id a block shows: Texture block, Particle Emitter, Tracer",
         writers: ["game"], readers: ["bot"], fromServer: true,
-        // block: the block id; value: the id or text as sent; volume: a speaker's, 0 to 10. loud: a speaker's sound its
-        // owner's client measured holding PlaybackLoudness 600+ for a second, with that stretch's peak and mean (0 to
-        // 1000 for a plain sound, more with effects). Each player, block and value is sent once per server, up to 100
-        // values of each kind per player
+        data: t.Object({ userId: UserId, block: Text(50), assetId: Text(1000) }),
+    },
+    {
+        name: "game.block_content.sound", description: "a sound id a Speaker plays",
+        writers: ["game"], readers: ["bot"], fromServer: true,
+        // volume: the speaker's, 0 to 10
+        data: t.Object({ userId: UserId, block: Text(50), soundId: Text(1000), volume: t.Optional(t.Number({ minimum: 0, maximum: 10 })) }),
+    },
+    {
+        name: "game.block_content.speech", description: "text a Text to Speech block speaks",
+        writers: ["game"], readers: ["bot"], fromServer: true,
+        data: t.Object({ userId: UserId, block: Text(50), text: Text(1000) }),
+    },
+    {
+        name: "game.block_content.loud", description: "a Speaker's sound measured loud",
+        writers: ["game"], readers: ["bot"], fromServer: true,
+        // the speaker owner's client measured PlaybackLoudness holding 600+ for a second; peak and mean of that stretch,
+        // 0 to 1000 for a plain sound, more with effects. volume: the speaker's, 0 to 10
         data: t.Object({
             userId: UserId,
             block: Text(50),
-            kind: t.Union([t.Literal("image"), t.Literal("sound"), t.Literal("speech"), t.Literal("loud")]),
-            value: Text(1000),
+            soundId: Text(1000),
             volume: t.Optional(t.Number({ minimum: 0, maximum: 10 })),
-            peak: t.Optional(t.Integer({ minimum: 0, maximum: 5000 })),
-            mean: t.Optional(t.Integer({ minimum: 0, maximum: 5000 })),
+            peak: t.Integer({ minimum: 0, maximum: 5000 }),
+            mean: t.Integer({ minimum: 0, maximum: 5000 }),
         }),
     },
     {

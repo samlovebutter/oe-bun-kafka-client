@@ -201,16 +201,20 @@ const definitions: TopicDefinition[] = [
         data: t.Object({ userId: UserId, channel: Text(100), text: t.Optional(Text(1000)) }),
     },
     {
-        name: "game.block_content", description: "player-typed content a block shows or plays to everyone: image and sound ids, text to speech",
+        name: "game.block_content", description: "player-typed content a block shows or plays to everyone: image and sound ids, text to speech, sounds measured loud",
         writers: ["game"], readers: ["bot"], fromServer: true,
-        // block: the block id; value: the id or text as sent; volume: a speaker's, 0 to 10. Each player, block and
-        // value is sent once per server, up to 100 values of each kind per player
+        // block: the block id; value: the id or text as sent; volume: a speaker's, 0 to 10. loud: a speaker's sound its
+        // owner's client measured holding PlaybackLoudness 600+ for a second, with that stretch's peak and mean (0 to
+        // 1000 for a plain sound, more with effects). Each player, block and value is sent once per server, up to 100
+        // values of each kind per player
         data: t.Object({
             userId: UserId,
             block: Text(50),
-            kind: t.Union([t.Literal("image"), t.Literal("sound"), t.Literal("speech")]),
+            kind: t.Union([t.Literal("image"), t.Literal("sound"), t.Literal("speech"), t.Literal("loud")]),
             value: Text(1000),
             volume: t.Optional(t.Number({ minimum: 0, maximum: 10 })),
+            peak: t.Optional(t.Integer({ minimum: 0, maximum: 5000 })),
+            mean: t.Optional(t.Integer({ minimum: 0, maximum: 5000 })),
         }),
     },
     {

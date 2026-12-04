@@ -3,7 +3,11 @@ import type { TSchema } from "@sinclair/typebox";
 import { TypeCompiler, type TypeCheck } from "@sinclair/typebox/compiler";
 
 /** Who is calling, decided by which token they present. */
-export type Role = "game" | "publish" | "bot";
+/**
+ * observer reads the operational topics and writes nothing: no bot.command, no game.account_link codes, no chat,
+ * reports or money. For a reader that is not trusted with those, such as a model answering in Discord.
+ */
+export type Role = "game" | "publish" | "bot" | "observer";
 
 type TopicDefinition = {
     /** Kafka topic names allow only [a-zA-Z0-9._-], so the "game/donation" naming becomes "game.donation". */
@@ -58,7 +62,7 @@ const definitions: TopicDefinition[] = [
     },
     {
         name: "game.slot_op", description: "a slot loaded or saved through the save database, or a save refused",
-        writers: ["game"], readers: ["bot"], fromServer: true,
+        writers: ["game"], readers: ["bot", "observer"], fromServer: true,
         // ms: how long the database took; bytes: the row as served (load) or the save as Zstd (save, refused);
         // characters: the save's JSON length (refused); error: why it failed or was refused
         data: t.Object({
@@ -73,7 +77,7 @@ const definitions: TopicDefinition[] = [
     },
     {
         name: "game.command_execution", description: "the outcome of a bot.command on one server",
-        writers: ["game"], readers: ["bot"], fromServer: true,
+        writers: ["game"], readers: ["bot", "observer"], fromServer: true,
         data: t.Object({
             commandId: Text(64),
             outcome: t.Union([t.Literal("Success"), t.Literal("Refused"), t.Literal("Fail"), t.Literal("Nothing"), t.Literal("Unsupported")]),
@@ -156,7 +160,7 @@ const definitions: TopicDefinition[] = [
     },
     {
         name: "game.save_export", description: "a save exported as a share code; the code itself is never sent",
-        writers: ["game"], readers: ["bot"], fromServer: true,
+        writers: ["game"], readers: ["bot", "observer"], fromServer: true,
         // currentBuild: exported off the plot, where slot is the one it was loaded from, if any.
         // whitelist/blacklist: who the code admits or refuses; listsChecked: the ids were confirmed to be accounts
         data: t.Object({
@@ -175,7 +179,7 @@ const definitions: TopicDefinition[] = [
     },
     {
         name: "game.save_import", description: "an attempt to import a share code, refused or carried out",
-        writers: ["game"], readers: ["bot"], fromServer: true,
+        writers: ["game"], readers: ["bot", "observer"], fromServer: true,
         // contentHash matches the export's, linking who loaded whose build. The code-derived fields are absent
         // when the code could not be read
         data: t.Object({
@@ -241,23 +245,25 @@ const definitions: TopicDefinition[] = [
     },
     {
         name: "game.malformed_remote", description: "a player kicked for a remote payload no unmodified client sends",
-        writers: ["game"], readers: ["bot"], fromServer: true,
+        writers: ["game"], readers: ["bot", "observer"], fromServer: true,
         // remote: its name; details: what the validator rejected, when it says
         data: t.Object({ userId: UserId, remote: Text(100), details: t.Optional(Text(2000)) }),
     },
     {
         name: "game.server_lifecycle", description: "server start and shutdown",
-        writers: ["game"], readers: ["bot"], fromServer: true,
+        writers: ["game"], readers: ["bot", "observer"], fromServer: true,
         data: t.Object({ state: t.Union([t.Literal("start"), t.Literal("shutdown")]) }),
     },
     {
         name: "game.server_stats", description: "player count, memory and load, about once a minute",
-        writers: ["game"], readers: ["bot"], fromServer: true,
+        writers: ["game"], readers: ["bot", "observer"], fromServer: true,
         // the load fields cover the minute before, sampled once a second; ping is over the players on it now, absent
         // with nobody on it; highLoad: the mean physics rate fell below 45. Optional, as older servers send none
         data: t.Object({
             players: t.Integer({ minimum: 0 }), maxPlayers: t.Integer({ minimum: 0 }), memoryMb: t.Number({ minimum: 0 }),
             physicsFpsMean: t.Optional(t.Number({ minimum: 0 })), physicsFpsMin: t.Optional(t.Number({ minimum: 0 })),
+            // fpsLow1Percent: frames per second over the slowest 1% of server frames in the window
+            fpsLow1Percent: t.Optional(t.Number({ minimum: 0 })),
             heartbeatMsMax: t.Optional(t.Number({ minimum: 0 })), physicsStepMsMax: t.Optional(t.Number({ minimum: 0 })),
             pingMsMedian: t.Optional(t.Number({ minimum: 0 })), pingMsMax: t.Optional(t.Number({ minimum: 0 })),
             highLoad: t.Optional(t.Boolean()),
@@ -265,8 +271,8 @@ const definitions: TopicDefinition[] = [
             region: t.Optional(t.String({ maxLength: 8 })),
             // databaseUp: whether the external save database answered its last request
             databaseUp: t.Optional(t.Boolean()),
-            // riding: the biggest builds in ride mode at the time, by block count, at most 5
-            riding: t.Optional(t.Array(t.Object({ userId: UserId, blocks: t.Integer({ minimum: 0 }) }), { maxItems: 5 })),
+            // inRideMode: the biggest builds in ride mode at the time, by block count, at most 5
+            inRideMode: t.Optional(t.Array(t.Object({ userId: UserId, blocks: t.Integer({ minimum: 0 }) }), { maxItems: 5 })),
             instances: t.Optional(t.Integer({ minimum: 0 })),
             uptimeMinutes: t.Optional(t.Integer({ minimum: 0 })),
             // kafka: messages waiting, and lost since the last stats (past the queue cap, or refused here)
@@ -287,7 +293,7 @@ const definitions: TopicDefinition[] = [
     },
     {
         name: "game.error", description: "script errors, datastore and save failures",
-        writers: ["game"], readers: ["bot"], fromServer: true,
+        writers: ["game"], readers: ["bot", "observer"], fromServer: true,
         // count: identical errors are merged game-side, so one event can stand for many
         data: t.Object({
             // client: a player's client script errors, which the server takes only within a budget per player
@@ -299,7 +305,7 @@ const definitions: TopicDefinition[] = [
     },
     {
         name: "game.publish", description: "version number and place id on every deploy",
-        writers: ["publish"], readers: ["bot"], fromServer: false,
+        writers: ["publish"], readers: ["bot", "observer"], fromServer: false,
         // announce: post the newest changelog entry; restart: warn and restart outdated servers. Absent means true
         data: t.Object({ version: t.Integer({ minimum: 0 }), placeId: t.Integer({ minimum: 1 }), announce: t.Optional(t.Boolean()), restart: t.Optional(t.Boolean()) }),
     },

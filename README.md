@@ -40,6 +40,7 @@ Every request carries `Authorization: Bearer <token>`. The token decides the rol
 | `GAME_TOKEN` | game | every `game.*` topic except `game.publish` | `bot.command` |
 | `PUBLISH_TOKEN` | publish | `game.publish` | nothing |
 | `BOT_TOKEN` | bot | `bot.command` | everything |
+| `OBSERVER_TOKEN` | observer | nothing | the operational topics: `game.server_stats`, `game.server_lifecycle`, `game.error`, `game.publish`, `game.slot_op`, `game.save_export`, `game.save_import`, `game.malformed_remote`, `game.command_execution` |
 
 ### Message envelope
 

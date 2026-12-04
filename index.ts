@@ -8,7 +8,7 @@ const config = await ConfigHandler.getOrGenerateConfig(Bun.file("./config.json")
 
 // one token per role; the role decides which topics a caller may write and read (see Classes/Topics.ts)
 const placeholder = "REPLACE THIS TEXT WITH YOUR TOKEN OR PASSWORD (BETTER USE TOKENS)";
-const tokenFiles: [Role, string][] = [["game", "GAME_TOKEN"], ["publish", "PUBLISH_TOKEN"], ["bot", "BOT_TOKEN"]];
+const tokenFiles: [Role, string][] = [["game", "GAME_TOKEN"], ["publish", "PUBLISH_TOKEN"], ["bot", "BOT_TOKEN"], ["observer", "OBSERVER_TOKEN"]];
 const roles = new Map<string, Role>();
 for (const [role, file] of tokenFiles) {
     const [token, isPlaceholder] = await TokenHandler.getOrGenerateToken(Bun.file(`./Access Tokens/${file}`), placeholder) as [string, boolean];

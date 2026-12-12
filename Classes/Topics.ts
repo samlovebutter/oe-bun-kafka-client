@@ -251,6 +251,20 @@ const definitions: TopicDefinition[] = [
         }),
     },
     {
+        name: "game.lag_machine", description: "a player starting a ride with a build that scores as a lag machine",
+        writers: ["game"], readers: ["bot"], fromServer: true,
+        // the bot's lag machine score, worked out by the game from each block's lagWeight: count of the heaviest weighted
+        // kind times its weight, over kinds, how many block kinds the build has. Public servers only, at most once
+        // every 10 minutes per player
+        data: t.Object({
+            userId: UserId,
+            score: t.Number({ minimum: 0 }),
+            kind: t.String({ maxLength: 100 }),
+            count: t.Integer({ minimum: 0 }),
+            kinds: t.Integer({ minimum: 0 }),
+        }),
+    },
+    {
         name: "game.anticheat", description: "anti-cheat logs, anything abnormal",
         writers: ["game"], readers: ["bot"], fromServer: true,
         // kind: the rule; details: what was measured against it; count: repeats of one player and rule merged game-side.

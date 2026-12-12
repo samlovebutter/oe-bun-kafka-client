@@ -237,6 +237,20 @@ const definitions: TopicDefinition[] = [
         }),
     },
     {
+        name: "game.heavy_effects", description: "a player detonating a lot of TNT or keeping a lot of particles alive",
+        writers: ["game"], readers: ["bot"], fromServer: true,
+        // kind tnt: count is TNT of theirs the server let detonate within the last `seconds`. kind particles: count is
+        // the server's estimate of particles alive from their public Particle Emitters, `emitters` of them enabled.
+        // Sent once a count reaches the game's limit, then at most once a minute per player and kind while still over
+        data: t.Object({
+            userId: UserId,
+            kind: t.Union([t.Literal("tnt"), t.Literal("particles")]),
+            count: t.Integer({ minimum: 0, maximum: 1000000000 }),
+            seconds: t.Optional(t.Number({ minimum: 0 })),
+            emitters: t.Optional(t.Integer({ minimum: 0 })),
+        }),
+    },
+    {
         name: "game.anticheat", description: "anti-cheat logs, anything abnormal",
         writers: ["game"], readers: ["bot"], fromServer: true,
         // kind: the rule; details: what was measured against it; count: repeats of one player and rule merged game-side.

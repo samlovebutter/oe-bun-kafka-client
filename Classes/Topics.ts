@@ -195,6 +195,12 @@ const definitions: TopicDefinition[] = [
             skippedInvalid: t.Optional(t.Boolean()),
             overwrote: t.Optional(t.Boolean()),
             shifted: t.Optional(t.Boolean()),
+            // the pasted text's shape, never the text: its size and the size of what was removed, in bytes; whether it
+            // looks like a code; the distinct characters removed, sorted
+            textLength: t.Optional(t.Integer({ minimum: 0 })),
+            codeLike: t.Optional(t.Boolean()),
+            illegal: t.Optional(Text(200)),
+            illegalCount: t.Optional(t.Integer({ minimum: 0 })),
         }),
     },
     {

@@ -308,6 +308,10 @@ const definitions: TopicDefinition[] = [
             // inRideMode: the biggest builds in ride mode at the time, by block count, at most 5
             inRideMode: t.Optional(t.Array(t.Object({ userId: UserId, blocks: t.Integer({ minimum: 0 }) }), { maxItems: 5 })),
             instances: t.Optional(t.Integer({ minimum: 0 })),
+            // instancesIn: instances under each service and each child of Workspace, about every ten minutes
+            instancesIn: t.Optional(Counts),
+            // memoryByTag: megabytes by Enum.DeveloperMemoryTag name, those of at least one
+            memoryByTag: t.Optional(Counts),
             uptimeMinutes: t.Optional(t.Integer({ minimum: 0 })),
             // kafka: messages waiting, and lost since the last stats (past the queue cap, or refused here)
             kafka: t.Optional(t.Object({ queued: t.Integer({ minimum: 0 }), dropped: t.Integer({ minimum: 0 }) })),
